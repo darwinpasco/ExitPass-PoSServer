@@ -67,9 +67,8 @@ public sealed class CanonicalSalesInvoiceTextRenderer
         lines.Add(string.Empty);
         lines.Add(Separator);
         lines.Add("PARKING FEE");
-        var usesOriginalFullFeeAmounts = DigitalSalesInvoiceRenderModelFactory.UsesOriginalFullFeePresentation(invoice);
         foreach (var item in invoice.Lines.OrderBy(item => item.LineSequence))
-            AddCompactItem(lines, item, currency, usesOriginalFullFeeAmounts);
+            AddCompactItem(lines, item, currency);
         lines.Add(Separator);
         AddValue(lines, "SUBTOTAL", Amount(fiscal.SubtotalAmountMinorUnits));
         AddValue(lines, "DISCOUNT", Amount(fiscal.DiscountAmountMinorUnits));
@@ -154,11 +153,10 @@ public sealed class CanonicalSalesInvoiceTextRenderer
     private static void AddCompactItem(
         List<string> lines,
         DigitalSalesInvoiceLineRenderModel item,
-        string currency,
-        bool useGrossAmount)
+        string currency)
     {
         var left = $"{item.Quantity:0.##} x {Money(item.UnitAmountMinorUnits, currency)}";
-        var right = Amount(useGrossAmount ? item.GrossAmountMinorUnits : item.NetAmountMinorUnits);
+        var right = Amount(item.NetAmountMinorUnits);
         if (left.Length + right.Length + 1 <= ReceiptWidth)
             lines.Add(left + new string(' ', ReceiptWidth - left.Length - right.Length) + right);
         else
