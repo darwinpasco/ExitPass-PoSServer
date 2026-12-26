@@ -35,25 +35,24 @@ public sealed class CanonicalSalesInvoiceConsistencyTests
 
         AssertParity(canonical, presentation, ej);
         Assert.Equal(0, canonical.FiscalContent!.TotalAmountMinorUnits);
-        Assert.Equal(4464, canonical.Lines.Single().UnitAmountMinorUnits);
-        Assert.Equal(4464, canonical.Lines.Single().GrossAmountMinorUnits);
+        Assert.Equal(5000, canonical.Lines.Single().UnitAmountMinorUnits);
+        Assert.Equal(5000, canonical.Lines.Single().GrossAmountMinorUnits);
         Assert.Equal(0, canonical.Lines.Single().NetAmountMinorUnits);
-        Assert.Equal(4464, canonical.FiscalContent.SubtotalAmountMinorUnits);
-        Assert.Equal(2679, canonical.FiscalContent.DiscountAmountMinorUnits);
-        Assert.Equal(0, canonical.FiscalContent.VatableSalesMinorUnits);
-        Assert.Equal(0, canonical.FiscalContent.VatAmountMinorUnits);
-        Assert.Equal(5000, canonical.AppliedStatutoryFiscalFacts!.OriginalAmountMinorUnits);
-        Assert.Equal(4464L, Row(presentation, "lineItems[0000].unitAmount").RawValue);
-        Assert.Equal(4464L, Row(presentation, "lineItems[0000].grossAmount").RawValue);
-        Assert.Equal(4464L, Row(presentation, "totals.summary.subtotal").RawValue);
-        Assert.Equal(2679L, Row(presentation, "totals.summary.discountAmount").RawValue);
-        Assert.Equal(0L, Row(presentation, "totals.vatableSales").RawValue);
-        Assert.Equal(0L, Row(presentation, "totals.vatAmount").RawValue);
-        Assert.Contains(ReceiptRow("1 x PHP 44.64", "0.00"), ej, StringComparison.Ordinal);
-        Assert.Contains(ReceiptRow("SUBTOTAL", "44.64"), ej, StringComparison.Ordinal);
-        Assert.Contains(ReceiptRow("DISCOUNT", "26.79"), ej, StringComparison.Ordinal);
-        Assert.Contains(ReceiptRow("VATABLE SALES", "0.00"), ej, StringComparison.Ordinal);
-        Assert.Contains(ReceiptRow("VAT AMOUNT", "0.00"), ej, StringComparison.Ordinal);
+        Assert.Equal(5000, canonical.FiscalContent.SubtotalAmountMinorUnits);
+        Assert.Equal(4464, canonical.FiscalContent.DiscountAmountMinorUnits);
+        Assert.Equal(4464, canonical.FiscalContent.VatableSalesMinorUnits);
+        Assert.Equal(536, canonical.FiscalContent.VatAmountMinorUnits);
+        Assert.Equal(5000L, Row(presentation, "lineItems[0000].unitAmount").RawValue);
+        Assert.Equal(5000L, Row(presentation, "lineItems[0000].grossAmount").RawValue);
+        Assert.Equal(5000L, Row(presentation, "totals.summary.subtotal").RawValue);
+        Assert.Equal(4464L, Row(presentation, "totals.summary.discountAmount").RawValue);
+        Assert.Equal(4464L, Row(presentation, "totals.vatableSales").RawValue);
+        Assert.Equal(536L, Row(presentation, "totals.vatAmount").RawValue);
+        Assert.Contains(ReceiptRow("1 x PHP 50.00", "50.00"), ej, StringComparison.Ordinal);
+        Assert.Contains(ReceiptRow("SUBTOTAL", "50.00"), ej, StringComparison.Ordinal);
+        Assert.Contains(ReceiptRow("DISCOUNT", "44.64"), ej, StringComparison.Ordinal);
+        Assert.Contains(ReceiptRow("VATABLE SALES", "44.64"), ej, StringComparison.Ordinal);
+        Assert.Contains(ReceiptRow("VAT AMOUNT", "5.36"), ej, StringComparison.Ordinal);
         Assert.Contains(ReceiptRow("VAT EXEMPT SALES", "0.00"), ej, StringComparison.Ordinal);
         Assert.Contains(ReceiptRow("ZERO RATED SALES", "0.00"), ej, StringComparison.Ordinal);
         Assert.Contains(ReceiptRow("TOTAL", "0.00"), ej, StringComparison.Ordinal);
@@ -106,16 +105,13 @@ public sealed class CanonicalSalesInvoiceConsistencyTests
     [Theory]
     [InlineData("SENIOR_CITIZEN")]
     [InlineData("PWD")]
-    public void ZeroPayableStatutoryPresentationUsesCanonicalAmountsForBothSettledEntitlements(string entitlementType)
+    public void PitxFullFeePresentationSupportsBothSettledEntitlements(string entitlementType)
     {
-        var canonical = CapturedDevZeroPayableInvoice(entitlementType);
+        var canonical = Invoice(statutory: true, entitlementType);
         var text = new CanonicalSalesInvoiceTextRenderer().Render(canonical).Text;
 
         Assert.Equal(entitlementType, canonical.AppliedStatutoryFiscalFacts!.EntitlementType);
-        Assert.Equal(5000, canonical.AppliedStatutoryFiscalFacts.OriginalAmountMinorUnits);
-        Assert.Contains(ReceiptRow("1 x PHP 44.64", "0.00"), text, StringComparison.Ordinal);
-        Assert.Contains(ReceiptRow("VATABLE SALES", "0.00"), text, StringComparison.Ordinal);
-        Assert.Contains(ReceiptRow("VAT AMOUNT", "0.00"), text, StringComparison.Ordinal);
+        Assert.Contains(ReceiptRow("1 x PHP 50.00", "50.00"), text, StringComparison.Ordinal);
         Assert.Contains(ReceiptRow("TOTAL", "0.00"), text, StringComparison.Ordinal);
     }
 
@@ -220,34 +216,6 @@ public sealed class CanonicalSalesInvoiceConsistencyTests
 
     private static string ReceiptRow(string left, string right) =>
         left + new string(' ', 35 - left.Length - right.Length) + right;
-
-    private static DigitalSalesInvoiceRenderModel CapturedDevZeroPayableInvoice(string entitlementType)
-    {
-        var seed = Invoice(statutory: true, entitlementType);
-        return DigitalSalesInvoiceRenderModelFactory.Complete(seed with
-        {
-            Lines = [seed.Lines.Single() with
-            {
-                UnitAmountMinorUnits = 4464,
-                GrossAmountMinorUnits = 4464,
-                DiscountAmountMinorUnits = 4464,
-                TaxAmountMinorUnits = 0,
-                NetAmountMinorUnits = 0
-            }],
-            Discounts = [seed.Discounts.Single() with
-            {
-                BasisAmountMinorUnits = 4464,
-                DiscountAmountMinorUnits = 4464,
-                VatPrivilegeAmountMinorUnits = 0
-            }],
-            TaxDetails = [seed.TaxDetails.Single() with
-            {
-                TaxableAmountMinorUnits = 0,
-                TaxAmountMinorUnits = 0
-            }],
-            FiscalContent = null
-        });
-    }
 
     private static DigitalSalesInvoiceRenderModel PercentageInvoice()
     {
